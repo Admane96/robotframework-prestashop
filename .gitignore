@@ -1,0 +1,11 @@
+results/
+output.xml
+log.html
+report.html
+xunit.xml
+*.png
+browser/
+__pycache__/
+.robocop_cache/
+.venv/
+playwright-log.txt
