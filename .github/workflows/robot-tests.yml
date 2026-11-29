@@ -1,0 +1,129 @@
+name: Robot Framework Tests
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
+  pull_request:
+    branches: [main]
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
+  schedule:
+    - cron: '41 5 * * 1-5' # every weekday morning
+  workflow_dispatch:
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    name: Lint (Robocop)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+      - run: pip install robotframework-robocop==9.4.0
+      - name: Static analysis of the test code
+        run: robocop check .
+      - name: Formatting
+        run: robocop format --check --diff .
+
+  tests:
+    name: Robot Framework + SQL on PrestaShop
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Start PrestaShop and MariaDB (Docker)
+        run: docker compose up -d
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install Robot Framework and its libraries
+        run: |
+          pip install -r requirements.txt
+          rfbrowser init --with-deps chromium
+
+      - name: Check the test code without running it (dry run)
+        run: robot --dryrun --output NONE --report NONE --log NONE tests
+
+      - name: Wait for the automatic installation of PrestaShop
+        run: |
+          for i in $(seq 1 60); do
+            if curl -sf http://localhost:8080/ | grep -qi prestashop; then echo "Shop is up after $((i*10)) s"; exit 0; fi
+            echo "Installing PrestaShop... ($i)"; sleep 10
+          done
+          echo "PrestaShop did not start in time"; docker compose logs prestashop | tail -80; exit 1
+
+      - name: Run the tests
+        id: robot
+        continue-on-error: true
+        run: >
+          robot
+          --outputdir results
+          --xunit xunit.xml
+          --name "PrestaShop - Robot Framework + SQL"
+          --metadata "Shop:PrestaShop 8.2.9 (Docker)"
+          --metadata "Run:[${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}|GitHub Actions #${{ github.run_number }}]"
+          tests
+
+      - name: Shop logs (in case of failure)
+        if: steps.robot.outcome == 'failure'
+        run: docker compose logs prestashop | tail -100
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: robot-results
+          path: results
+          retention-days: 14
+
+      - name: Fail the job if a test failed
+        if: steps.robot.outcome == 'failure'
+        run: exit 1
+
+  publish-reports:
+    name: Publish reports
+    needs: [tests]
+    if: always() && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: robot-results
+          path: results
+      - name: Build the reports site
+        run: |
+          mkdir -p public
+          cp ci/report-index.html public/index.html
+          cp results/report.html results/log.html public/
+          cp results/*.png public/ 2>/dev/null || true
+          cp -r results/browser public/ 2>/dev/null || true
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: public
+      - id: deployment
+        uses: actions/deploy-pages@v4
