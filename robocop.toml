@@ -1,0 +1,11 @@
+# Robocop (linter for Robot Framework) - run with: robocop check .
+# Rules switched off on purpose, each with its reason:
+[tool.robocop.lint]
+ignore = [
+    "DOC01",   # keyword names are written as business sentences, documentation is kept for non-obvious ones
+    "DOC02",   # short tests are self-explanatory; complex tests do have a [Documentation]
+    "LEN04",   # end-to-end tests (checkout + SQL checks) are long by nature
+    "LEN06",   # same reason: one E2E test = many steps
+    "MISC04",  # false positive: Robot 7 "VAR" statements have no assignment sign
+    "VAR05",   # suite variables are intended (ids shared between setup, tests and teardown)
+]

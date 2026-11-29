@@ -1,0 +1,41 @@
+# A private PrestaShop 8.2 shop + its MariaDB database, used by the tests.
+#   Start:  docker compose up -d     (first start = automatic installation, 3 to 6 minutes)
+#   Shop:   http://localhost:8080          Back office: http://localhost:8080/admin-dev
+#   Stop:   docker compose down -v   (-v also deletes the data: next start is a fresh shop)
+services:
+  database:
+    image: mariadb:10.11
+    environment:
+      MARIADB_ROOT_PASSWORD: admin
+      MARIADB_DATABASE: prestashop
+    ports:
+      - "3306:3306"       # the Robot Framework SQL checks connect here
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  prestashop:
+    image: prestashop/prestashop:8.2.9-8.1-apache
+    depends_on:
+      database:
+        condition: service_healthy
+    environment:
+      DB_SERVER: database
+      DB_USER: root
+      DB_PASSWD: admin
+      DB_NAME: prestashop
+      DB_PREFIX: ps_
+      PS_INSTALL_AUTO: 1          # install the shop by itself on first start
+      PS_DOMAIN: localhost:8080
+      PS_LANGUAGE: en
+      PS_COUNTRY: GB
+      PS_FOLDER_ADMIN: admin-dev  # fixed back office folder, known by the tests
+      PS_FOLDER_INSTALL: install-dev
+      PS_ENABLE_SSL: 0
+      PS_DEV_MODE: 0
+      ADMIN_MAIL: demo@prestashop.com
+      ADMIN_PASSWD: prestashop_demo
+    ports:
+      - "8080:80"
