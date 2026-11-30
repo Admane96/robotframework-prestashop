@@ -123,7 +123,7 @@ Error message "does not exist", and the total does not change.
 The full journey: 2 mugs → checkout → new customer → UK address → carrier → bank wire → terms → "Place order".
 The order reference is read on the confirmation page, then the database must hold:
 - one order with this reference, with the **same total** and the **same shipping cost** as displayed;
-- the status "Awaiting bank wire payment" and the payment module "Wire payment";
+- the status "Awaiting bank wire payment" and the bank wire payment module (`ps_wirepayment`);
 - the right customer, and a delivery address in the UK;
 - one order line: the mug, quantity 2;
 - the mug stock **decreased by 2**.
@@ -247,6 +247,17 @@ Run metadata (shop version, link to the GitHub Actions run) is shown at the top 
 → The same PrestaShop 8.2.9 release was installed natively (Apache, PHP, MariaDB) from the official GitHub release,
 with the same command-line installer the Docker image uses. Every test was written and run against this shop
 before being pushed; CI uses the Docker image.
+
+**The first CI run: 45 passed, 5 failed – the Docker shop was in euros.** TC-D01 reported
+"PS_CURRENCY_DEFAULT points to EUR", and the shipping cost had no VAT. The container had been started with
+`PS_COUNTRY: GB`, as in the image documentation. Reading the installer code showed why: it loads the localization pack
+`localization/<country>.xml`, and on Linux file names are case-sensitive. `GB.xml` does not exist (the file is
+`gb.xml`), so the installer silently fell back to `default.xml`: euro, no UK tax rules. → `PS_COUNTRY: gb` in
+`docker-compose.yml`. The installation-settings test (TC-D01) is what pointed straight at the cause.
+
+**The payment name depends on the language pack.** Locally the order said "Wire payment"; in Docker, where the official
+English language pack is downloaded, "Bank transfer". → TC-K05 checks the technical module name (`ps_wirepayment`),
+which never changes with translations.
 
 **Multi-line SQL broke the keywords.** In Robot Framework, `...` continues the *list of arguments*, not the text:
 the second line of a query became the first query parameter ("not all arguments converted during string formatting").
