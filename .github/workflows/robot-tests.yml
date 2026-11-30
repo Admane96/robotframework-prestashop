@@ -65,7 +65,7 @@ jobs:
       - name: Wait for the automatic installation of PrestaShop
         run: |
           for i in $(seq 1 60); do
-            if curl -sf http://localhost:8080/ | grep -qi prestashop; then echo "Shop is up after $((i*10)) s"; exit 0; fi
+            if curl -sfL http://localhost:8080/ | grep -qi prestashop; then echo "Shop is up after $((i*10)) s"; exit 0; fi
             echo "Installing PrestaShop... ($i)"; sleep 10
           done
           echo "PrestaShop did not start in time"; docker compose logs prestashop | tail -80; exit 1
