@@ -114,7 +114,7 @@ TC-K05 Guest checkout creates the order exactly as shown to the customer
     Money Should Be Equal    ${order}[total_shipping_tax_incl]    ${shown_shipping}
     ${state}=    Get Order State Name    ${order}[current_state]
     Should Be Equal    ${state}    ${AWAITING_WIRE}
-    Should Be Equal    ${order}[payment]    Wire payment
+    Should Be Equal    ${order}[module]    ps_wirepayment
 
     ${customer}=    Get Customer Row    ${email}
     Should Be Equal As Integers    ${order}[id_customer]    ${customer}[id_customer]
