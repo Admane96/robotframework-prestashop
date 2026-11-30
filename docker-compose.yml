@@ -30,7 +30,7 @@ services:
       PS_INSTALL_AUTO: 1          # install the shop by itself on first start
       PS_DOMAIN: localhost:8080
       PS_LANGUAGE: en
-      PS_COUNTRY: GB
+      PS_COUNTRY: gb
       PS_FOLDER_ADMIN: admin-dev  # fixed back office folder, known by the tests
       PS_FOLDER_INSTALL: install-dev
       PS_ENABLE_SSL: 0
