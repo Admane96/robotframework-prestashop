@@ -255,6 +255,12 @@ before being pushed; CI uses the Docker image.
 `gb.xml`), so the installer silently fell back to `default.xml`: euro, no UK tax rules. → `PS_COUNTRY: gb` in
 `docker-compose.yml`. The installation-settings test (TC-D01) is what pointed straight at the cause.
 
+**Second CI run: the shop never "started".** With `gb`, the installation succeeded but the wait loop gave up after
+10 minutes: the home page answered `302` instead of `200`. The UK localization pack adds a second language
+("gb", British English); with two active languages PrestaShop puts the language in every URL and redirects `/` to `/en/`.
+The issue was reproduced locally by adding a second language, then fixed in two places: the wait loop follows redirects
+(`curl -L`), and the top-level suite keeps only the default language during the run (and re-enables the others at the end).
+
 **The payment name depends on the language pack.** Locally the order said "Wire payment"; in Docker, where the official
 English language pack is downloaded, "Bank transfer". → TC-K05 checks the technical module name (`ps_wirepayment`),
 which never changes with translations.
